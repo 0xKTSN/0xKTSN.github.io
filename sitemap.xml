@@ -1,2 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://vivre-shinto.fr/</loc><lastmod>2027-01-01</lastmod></url></urlset>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://vivre-shinto.fr/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://vivre-shinto.fr/decouvrir-le-shinto.html</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://vivre-shinto.fr/histoire-du-shinto.html</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://vivre-shinto.fr/mythologie-japonaise.html</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://vivre-shinto.fr/lexique-shinto.html</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://vivre-shinto.fr/kami-et-fondements-du-shinto.html</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://vivre-shinto.fr/pratiquer-le-shinto-en-france.html</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://vivre-shinto.fr/shinto-au-quotidien.html</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://vivre-shinto.fr/visiter-un-sanctuaire-shinto.html</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://vivre-shinto.fr/ofuda-et-omamori.html</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://vivre-shinto.fr/kamidana-et-offrandes.html</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://vivre-shinto.fr/calendrier-fetes-japonaises.html</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://vivre-shinto.fr/sources.html</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://vivre-shinto.fr/a-propos.html</loc><lastmod>2027-01-01</lastmod></url>
+</urlset>

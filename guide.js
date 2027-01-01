@@ -5,8 +5,11 @@
   const all = sel => Array.from(document.querySelectorAll(sel));
   const root = document.documentElement;
   const byId = id => document.getElementById(id);
-  const views = all('.view');
-  let active;
+  const active=$('.view.active');
+  if(location.protocol==='file:'){
+    for(const a of all('a[href^="./"]'))a.href='index.html'+a.hash;
+  }
+  for(const entry of all('.word'))entry.tabIndex=-1;
   const drawer = $('#mainnav'), menu = $('.chapmenu');
   const media = matchMedia('(max-width:760px)');
   const fold = value => value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
@@ -27,8 +30,8 @@
     $('#grid').setAttribute('aria-pressed',String(!list));
     $('#list').setAttribute('aria-pressed',String(list));
   }
-  try{layout(localStorage.getItem('vs-view')==='list')}catch{}
-  for(const key of ['grid','list']) byId(key).onclick = () => {layout(key==='list');store('view',key)};
+  if($('.cards'))try{layout(localStorage.getItem('vs-view')==='list')}catch{}
+  for(const key of ['grid','list'])if(byId(key))byId(key).onclick = () => {layout(key==='list');store('view',key)};
   function mobile(open){
     drawer.classList.toggle('shown',open);
     $('#mobile').setAttribute('aria-expanded',String(open));
@@ -59,6 +62,7 @@
   function filterSet(key,selector,label){
     const rows = all(selector).map(el=>({el,text:fold(el.textContent),cat:el.dataset.cat}));
     const input=byId(key+'-q'), sel=byId(key+'-filter'), clear=byId(key+'-clear');
+    if(!input)return ()=>{};
     function update(){
       let n=0;
       const q=fold(input.value);
@@ -77,8 +81,8 @@
     return reset;
   }
   const clearLex=filterSet('lex','.word','terme'), clearBib=filterSet('bib','.ref-list>.ref','référence');
-  const title=document.title;
-  let navLinks=[],scheduled=false;
+  const navLinks=all('.contents a').map(link=>({link,node:byId(link.hash.slice(1))}));
+  let scheduled=false;
   function onScroll(){
     if(scheduled)return;
     scheduled=true;
@@ -92,107 +96,108 @@
       for(const p of navLinks)p.link.classList.toggle('here',p===current);
     });
   }
-  function show(hash,first=false){
+  // Liens profonds, filtres et sommaire de la page actuelle.
+  function reveal(hash, first=false){
     closeOverlays();
-    let id=hash.slice(1);
-    try{id=decodeURIComponent(id)}catch{}
-    let target=byId(id);
-    if(id==='contenu'&&active)target=active;
-    let page=target?.closest('.view');
-    if(!page){page=$('#accueil');target=page}
-    active=page;
-    for(const x of views)x.classList.toggle('active',x===active);
-    if(target.classList.contains('word')){
+    const id=hash.slice(1);
+    const target=byId(id);
+    if(!target){onScroll();return}
+    const word=target.classList.contains('word');
+    if(word){
       if(target.hidden)clearLex();
       target.open=true;
     }
     if(target.classList.contains('ref')&&target.hidden)clearBib();
-    if(media.matches)page.querySelectorAll('.contents details').forEach(el=>el.open=false);
-    navLinks=[...page.querySelectorAll('.contents a')].map(link=>({link,node:byId(link.hash.slice(1))}));
-    all('#mainnav [aria-current]').forEach(a=>a.removeAttribute('aria-current'));
-    const direct=all('#mainnav>a').find(el=>el.hash==='#'+page.id);
-    (direct||$('.chapmenu summary')).setAttribute('aria-current','page');
-    const chosen=all('.chapmenu a').find(el=>el.hash==='#'+page.id);
-    if(chosen)chosen.setAttribute('aria-current','page');
-    document.title=page.id==='accueil'?title:page.dataset.title+' — Vivre le shintō';
-    if(!first||hash)target.focus({preventScroll:true});
-    const align=()=>{
-      if(active!==page)return;
-      if(target===page)window.scrollTo(0,0);
-      else target.scrollIntoView({block:'start'});
-      onScroll();
-    };
-    align();
-    if(first&&target!==page)document.fonts.ready.then(align);
+    if(media.matches) all('.contents details').forEach(el=>el.open=false);
+    function align(){
+      if(hash===location.hash){
+        target.scrollIntoView({block:'start'});
+        onScroll();
+      }
+    }
+    if(hash){
+      if(word||!first)target.focus({preventScroll:true});
+      align();
+      if(first)document.fonts.ready.then(align);
+    }
   }
   $('#top').onclick=()=>{window.scrollTo(0,0);active.focus({preventScroll:true})};
-  const go=hash=>{
-    const loc=location.hash||'#accueil';
-    const state={y:scrollY,hash:loc};
-    try {
-      history.replaceState(state,'',location.href);
-      if(hash!==loc)history.pushState(null,'',hash);
-      show(hash);
-    } catch {location.hash=hash;show(hash)}
-  };
-  if('scrollRestoration'in history) history.scrollRestoration='manual';
-  window.addEventListener('popstate',e=>{
-    show(location.hash);
-    if(e.state?.hash===(location.hash||'#accueil')){window.scrollTo(0,e.state.y);onScroll()}
-  });
-  window.addEventListener('hashchange',()=>{if(!history.state?.hash)show(location.hash)});
+  window.addEventListener('hashchange',()=>reveal(location.hash));
   window.addEventListener('scroll',onScroll,{passive:true});
   window.addEventListener('resize',onScroll);
-  document.addEventListener('click',e=>{
-    const link=e.target.closest('a[href^="#"]');
-    if(!link||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.defaultPrevented)return;
-    if(link.classList.contains('deflink')&&gloss.showModal){
-      e.preventDefault();
-      const entry=byId(link.hash.slice(1));
-      const term=entry.querySelector('.wordname').cloneNode(true);
-      const kanji=entry.querySelector('[lang=ja]').cloneNode(true);
-      const content=entry.querySelector('.definition p').cloneNode(true);
-      content.querySelector('sup')?.remove();
-      $('#glossary').replaceChildren(term,kanji,content);
-      $('#openword').href=link.hash;
-      gloss.showModal();
-      return;
-    }
-    if(link.classList.contains('cite')&&pop.showModal){
-      e.preventDefault();
-      const entry=byId(link.hash.slice(1));
-      const row=entry.cloneNode(true);
-      row.removeAttribute('id');row.removeAttribute('tabindex');row.hidden=false;
-      $('#citation').replaceChildren(row);
-      $('#source-pop .kicker').textContent='Référence '+entry.querySelector('.id').textContent;
-      $('#allrefs').href=link.hash;
-      pop.showModal();
-      return;
-    }
-    e.preventDefault();closeOverlays();
-    if(link.hash==='#contenu') {active.focus({preventScroll:true});window.scrollTo(0,0);return}
-    go(link.hash);
+  window.addEventListener('pageshow',()=>{
+    try{theme(localStorage.getItem('vs-theme')==='nuit')}catch{}
+    onScroll();
   });
-  // Index en mémoire. Les requêtes ne sont ni enregistrées ni envoyées.
-  const entries=[];
-  const plainText=el=>{const copy=el.cloneNode(true);copy.querySelectorAll('sup').forEach(n=>n.remove());return copy.textContent.trim()};
-  function index(el,group,label,detail){
-    entries.push({href:'#'+el.id,group,label,detail,heading:fold(label),text:fold(label+' '+detail)});
-  }
-  for(const el of all('.passage')){
-    const name=el.closest('article').dataset.title;
-    const txt=[...el.querySelectorAll('h3,p,li,blockquote')].map(plainText).join(' ');
-    index(el,name,el.querySelector('h2').textContent,txt);
-  }
-  for(const el of all('.word'))index(el,'Lexique',el.querySelector('.wordname').textContent+' · '+el.querySelector('[lang=ja]').textContent,
-     el.querySelector('.meaning').textContent+' — '+plainText(el.querySelector('.definition p')));
-  for(const el of all('.ref-list .ref'))index(el,'Source '+el.querySelector('.id').textContent,el.querySelector('a').textContent,el.querySelector('.by').textContent);
   const make=(key,txt,cls='')=>{const el=document.createElement(key);el.textContent=txt;el.className=cls;return el};
+  // Le fichier de recherche n'est chargé qu'à la première utilisation.
+  const entries=[];
+  const base=new URL(document.currentScript.src);
+  let pending=null;
+  function data(){
+    if(pending)return pending;
+    pending=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src=new URL('recherche.js'+base.search,base).href;
+      script.onload=()=>{
+        const db=window.guideData;
+        if(!db){pending=null;reject();return}
+        function index(href,group,label,detail){
+          entries.push({href,group,label,detail,heading:fold(label),text:fold(label+' '+detail)});
+        }
+        for(const row of db.parts)index(...row);
+        for(const [id,[name,jp,category,summary,definition]] of Object.entries(db.words)){
+          index('lexique-shinto.html#mot-'+id,'Lexique',name+' · '+jp,summary+' — '+definition);
+        }
+        for(const r of db.refs) index('sources.html#ref-'+r.id,'Source '+r.id,r.titre,r.institution);
+        resolve(db);
+      };
+      script.onerror=()=>{pending=null;script.remove();reject()};
+      document.head.append(script);
+    });
+    return pending;
+  }
+  async function popup(link){
+    const id=link.hash.slice(1);
+    try{
+      const db=await data();
+      if(finder.open||gloss.open||pop.open)return;
+      if(link.classList.contains('deflink')){
+        const [name,jp,,,definition]=db.words[id.slice(4)];
+        const kanji=make('span',jp);
+        kanji.lang='ja';
+        $('#glossary').replaceChildren(make('span',name,'wordname'),kanji,make('p',definition));
+        $('#openword').href=link.href;
+        gloss.showModal();
+      }else{
+        const r=db.refs.find(row=>row.id===Number(id.slice(4)));
+        const row=make('div','','ref');
+        const a=make('a',r.titre+' ↗');a.href=r.url;a.rel='noopener noreferrer';a.target='_blank';
+        row.append(make('span',r.institution,'by'),a,make('span',r.lang+(r.url.includes('.pdf')?' · PDF':''),'lang'));
+        $('#citation').replaceChildren(row);
+        $('#source-pop .kicker').textContent='Référence '+r.id;
+        $('#allrefs').href=link.href;
+        pop.showModal();
+      }
+    } catch {location.assign(link.href)}
+  }
+  document.addEventListener('click',e=>{
+    const link=e.target.closest('a[href]');
+    if(!link||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.defaultPrevented)return;
+    if(link.matches('.deflink,.cite')&&gloss.showModal){
+      e.preventDefault();popup(link);return;
+    }
+    closeOverlays();
+    if(link.hash && link.pathname===location.pathname && link.hash===location.hash){
+      e.preventDefault();reveal(link.hash);
+    }
+  });
   const results=$('#results');
+
   function search(){
     const q=fold(query.value);
     const list=q?entries.filter(v=>contains(v.text,q)).sort((a,b)=>score(b)-score(a)):
-      ['#mot-kami','#installer','#grotte','#hommage'].map(hash=>entries.find(v=>v.href===hash)).filter(Boolean);
+      ['#mot-kami','#installer','#grotte','#hommage'].map(hash=>entries.find(v=>v.href.endsWith(hash))).filter(Boolean);
     function score(v){return (v.heading.startsWith(q)?12:v.heading.includes(q)?8:v.text.includes(q)?4:0)-(v.group.startsWith('Source')?2:0)}
     $('#hits').textContent=q?(list.length?list.length+' résultat'+(list.length===1?'':'s'):'Aucun résultat. Essayez un autre mot.'):'Suggestions';
     results.replaceChildren();
@@ -206,8 +211,12 @@
     }
     finder.scrollTop=0;
   }
-  $('#search').onclick=()=>{closeOverlays();query.value='';search();finder.showModal();query.focus()};
-  query.oninput=search;
+  $('#search').onclick=()=>{
+    closeOverlays();query.value='';results.replaceChildren();finder.showModal();query.focus();
+    $('#hits').textContent='Chargement…';
+    data().then(search).catch(()=>{$('#hits').textContent='Recherche indisponible. Consultez le sommaire ou le lexique.'});
+  };
+  query.oninput=()=>{if(entries.length)search()};
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'){
       if(finder.open||pop.open||gloss.open){e.preventDefault();closeOverlays();return}
@@ -231,6 +240,6 @@
   window.addEventListener('beforeprint',()=>{opened=all('.active .word:not([open]),.active .method details:not([open])');opened.forEach(d=>d.open=true)});
   window.addEventListener('afterprint',()=>{opened.forEach(d=>d.open=false);opened=[]});
   root.classList.add('js');
-  show(location.hash,true);
+  reveal(location.hash,true);
 })();
 
